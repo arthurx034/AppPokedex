@@ -1,22 +1,15 @@
 package com.arthur.pokedex.model;
 
 public class Pokemon {
-    private String name;
-    private String url;
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public String getUrl() {
-        return url;
-    }
+    public String name;
+    public String url;
+    public String id;
 
     public void setUrl(String url) {
         this.url = url;
+        if (url != null && !url.isEmpty()) {
+            String[] parts = url.split("/");
+            this.id = parts[parts.length - 1];
+        }
     }
 }

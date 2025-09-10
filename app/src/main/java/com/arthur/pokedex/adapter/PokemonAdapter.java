@@ -16,10 +16,10 @@ import com.arthur.pokedex.model.Pokemon;
 import com.arthur.pokedex.model.PokemonDetail;
 import com.bumptech.glide.Glide;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.HashMap;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -31,12 +31,12 @@ public class PokemonAdapter extends RecyclerView.Adapter<PokemonAdapter.PokemonV
     private final OnItemClickListener listener;
     private final Map<String, String> imageCache = new HashMap<>();
 
-    public PokemonAdapter(OnItemClickListener listener) {
-        this.listener = listener;
-    }
-
     public interface OnItemClickListener {
         void onItemClick(Pokemon pokemon);
+    }
+
+    public PokemonAdapter(OnItemClickListener listener) {
+        this.listener = listener;
     }
 
     public void setPokemonList(List<Pokemon> pokemonList) {
@@ -64,28 +64,32 @@ public class PokemonAdapter extends RecyclerView.Adapter<PokemonAdapter.PokemonV
 
     public static class PokemonViewHolder extends RecyclerView.ViewHolder {
         private final TextView pokemonNameTextView;
+        private final TextView pokemonNumberTextView;
         private final ImageView pokemonImageView;
-        private final PokeApiService pokeApiService;
         private final OnItemClickListener listener;
         private final Map<String, String> imageCache;
+        private final PokeApiService pokeApiService;
 
         public PokemonViewHolder(@NonNull View itemView, OnItemClickListener listener, Map<String, String> imageCache) {
             super(itemView);
             this.listener = listener;
             this.imageCache = imageCache;
             pokemonNameTextView = itemView.findViewById(R.id.pokemon_name_textview);
+            pokemonNumberTextView = itemView.findViewById(R.id.pokemon_number_textview);
             pokemonImageView = itemView.findViewById(R.id.pokemon_image_view);
-            pokeApiService = RetrofitClient.getRetrofitInstance().create(PokeApiService.class);
+            pokeApiService = RetrofitClient.getInstance().create(PokeApiService.class);
         }
 
         public void bind(Pokemon pokemon) {
-            pokemonNameTextView.setText(pokemon.getName());
+            pokemonNameTextView.setText(pokemon.name);
 
-            // Extrai o número do Pokémon da URL
-            String[] urlParts = pokemon.getUrl().split("/");
-            String pokemonId = urlParts[urlParts.length - 1];
+            if (pokemon.id == null || pokemon.id.isEmpty()) {
+                String[] parts = pokemon.url.split("/");
+                pokemon.id = parts[parts.length - 1];
+            }
 
-            // Clique no item
+            pokemonNumberTextView.setText("#" + pokemon.id);
+
             itemView.setOnClickListener(v -> {
                 int position = getAdapterPosition();
                 if (listener != null && position != RecyclerView.NO_POSITION) {
@@ -93,38 +97,40 @@ public class PokemonAdapter extends RecyclerView.Adapter<PokemonAdapter.PokemonV
                 }
             });
 
-            // Verifica cache antes de chamar API
-            if (imageCache.containsKey(pokemonId)) {
+            if (imageCache.containsKey(pokemon.id)) {
                 Glide.with(itemView.getContext())
-                        .load(imageCache.get(pokemonId))
+                        .load(imageCache.get(pokemon.id))
                         .into(pokemonImageView);
                 return;
             }
 
-            // Faz a requisição só se não tiver no cache
-            pokeApiService.getPokemonDetail(pokemonId).enqueue(new Callback<PokemonDetail>() {
+            pokeApiService.getPokemonDetail(pokemon.id).enqueue(new Callback<PokemonDetail>() {
                 @Override
                 public void onResponse(Call<PokemonDetail> call, Response<PokemonDetail> response) {
                     if (response.isSuccessful() && response.body() != null) {
                         PokemonDetail detail = response.body();
-                        String imageUrl = detail.getSprites()
-                                .getOther()
-                                .getOfficialArtwork()
-                                .getFrontDefault();
+                        if (detail.getSprites() != null &&
+                                detail.getSprites().getOther() != null &&
+                                detail.getSprites().getOther().getOfficialArtwork() != null) {
 
-                        if (imageUrl != null) {
-                            imageCache.put(pokemonId, imageUrl);
+                            String imageUrl = detail.getSprites()
+                                    .getOther()
+                                    .getOfficialArtwork()
+                                    .getFrontDefault();
 
-                            Glide.with(itemView.getContext())
-                                    .load(imageUrl)
-                                    .into(pokemonImageView);
+                            if (imageUrl != null) {
+                                imageCache.put(pokemon.id, imageUrl);
+                                Glide.with(itemView.getContext())
+                                        .load(imageUrl)
+                                        .into(pokemonImageView);
+                            }
                         }
                     }
                 }
 
                 @Override
                 public void onFailure(Call<PokemonDetail> call, Throwable t) {
-                    // Exibir imagem de erro caso queira
+                    // Silenciar falha ou exibir imagem padrão, se necessário
                 }
             });
         }

@@ -38,9 +38,8 @@
                 android:id="@+id/pokemon_number_textview"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="#025"
-                android:textSize="14sp"
-                android:textColor="@android:color/darker_gray" />
+                android:textColor="@android:color/darker_gray"
+                android:textSize="14sp" />
         </LinearLayout>
 
     </LinearLayout>
