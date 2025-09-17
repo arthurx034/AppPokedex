@@ -12,4 +12,12 @@ public class Pokemon {
             this.id = parts[parts.length - 1];
         }
     }
+
+    public String getId() {
+        if (id == null && url != null) {
+            String[] parts = url.split("/");
+            if (parts.length > 0) id = parts[parts.length - 1];
+        }
+        return id;
+    }
 }

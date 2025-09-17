@@ -15,6 +15,9 @@ import com.arthur.pokedex.api.RetrofitClient;
 import com.arthur.pokedex.model.Pokemon;
 import com.arthur.pokedex.model.PokemonDetail;
 import com.bumptech.glide.Glide;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonElement;
 
 import java.util.List;
 import java.util.Map;
@@ -63,32 +66,31 @@ public class PokemonAdapter extends RecyclerView.Adapter<PokemonAdapter.PokemonV
     }
 
     public static class PokemonViewHolder extends RecyclerView.ViewHolder {
-        private final TextView pokemonNameTextView;
-        private final TextView pokemonNumberTextView;
-        private final ImageView pokemonImageView;
+        private final TextView nameTextView;
+        private final TextView numberTextView;
+        private final ImageView imageView;
         private final OnItemClickListener listener;
         private final Map<String, String> imageCache;
         private final PokeApiService pokeApiService;
+        private final Gson gson = new Gson();
 
         public PokemonViewHolder(@NonNull View itemView, OnItemClickListener listener, Map<String, String> imageCache) {
             super(itemView);
             this.listener = listener;
             this.imageCache = imageCache;
-            pokemonNameTextView = itemView.findViewById(R.id.pokemon_name_textview);
-            pokemonNumberTextView = itemView.findViewById(R.id.pokemon_number_textview);
-            pokemonImageView = itemView.findViewById(R.id.pokemon_image_view);
+            nameTextView = itemView.findViewById(R.id.pokemon_name_textview);
+            numberTextView = itemView.findViewById(R.id.pokemon_number_textview);
+            imageView = itemView.findViewById(R.id.pokemon_image_view);
             pokeApiService = RetrofitClient.getInstance().create(PokeApiService.class);
         }
 
         public void bind(Pokemon pokemon) {
-            pokemonNameTextView.setText(pokemon.name);
+            nameTextView.setText(pokemon.name != null ? capitalize(pokemon.name) : "");
 
-            if (pokemon.id == null || pokemon.id.isEmpty()) {
-                String[] parts = pokemon.url.split("/");
-                pokemon.id = parts[parts.length - 1];
-            }
+            String id = pokemon.getId();
+            numberTextView.setText("#" + (id != null ? id : ""));
 
-            pokemonNumberTextView.setText("#" + pokemon.id);
+            itemView.setTag(id);
 
             itemView.setOnClickListener(v -> {
                 int position = getAdapterPosition();
@@ -97,42 +99,44 @@ public class PokemonAdapter extends RecyclerView.Adapter<PokemonAdapter.PokemonV
                 }
             });
 
-            if (imageCache.containsKey(pokemon.id)) {
+            // Carregar imagem do cache
+            if (id != null && imageCache.containsKey(id)) {
                 Glide.with(itemView.getContext())
-                        .load(imageCache.get(pokemon.id))
-                        .into(pokemonImageView);
+                        .load(imageCache.get(id))
+                        .into(imageView);
                 return;
             }
 
-            pokeApiService.getPokemonDetail(pokemon.id).enqueue(new Callback<PokemonDetail>() {
-                @Override
-                public void onResponse(Call<PokemonDetail> call, Response<PokemonDetail> response) {
-                    if (response.isSuccessful() && response.body() != null) {
-                        PokemonDetail detail = response.body();
-                        if (detail.getSprites() != null &&
-                                detail.getSprites().getOther() != null &&
-                                detail.getSprites().getOther().getOfficialArtwork() != null) {
-
-                            String imageUrl = detail.getSprites()
-                                    .getOther()
-                                    .getOfficialArtwork()
-                                    .getFrontDefault();
-
+            if (id != null) {
+                pokeApiService.getPokemonDetail(id).enqueue(new Callback<PokemonDetail>() {
+                    @Override
+                    public void onResponse(Call<PokemonDetail> call, Response<PokemonDetail> response) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            String imageUrl = response.body().getImageUrl();
                             if (imageUrl != null) {
-                                imageCache.put(pokemon.id, imageUrl);
-                                Glide.with(itemView.getContext())
-                                        .load(imageUrl)
-                                        .into(pokemonImageView);
+                                synchronized (imageCache) { imageCache.put(id, imageUrl); }
+                                if (itemView.getTag().equals(id)) {
+                                    Glide.with(itemView.getContext())
+                                            .load(imageUrl)
+                                            .into(imageView);
+                                }
                             }
                         }
                     }
-                }
 
-                @Override
-                public void onFailure(Call<PokemonDetail> call, Throwable t) {
-                    // Silenciar falha ou exibir imagem padrão, se necessário
-                }
-            });
+                    @Override
+                    public void onFailure(Call<PokemonDetail> call, Throwable t) {
+                        imageView.setImageDrawable(null);
+                    }
+                });
+            } else {
+                imageView.setImageDrawable(null);
+            }
+        }
+
+        private String capitalize(String text) {
+            if (text == null || text.isEmpty()) return "";
+            return text.substring(0, 1).toUpperCase() + text.substring(1);
         }
     }
 }

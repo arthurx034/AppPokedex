@@ -1,5 +1,6 @@
 package com.arthur.pokedex.view;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -74,7 +75,7 @@ public class MainActivity extends AppCompatActivity implements PokemonAdapter.On
                 isLoading = false;
 
                 if (response.isSuccessful() && response.body() != null) {
-                    allPokemons.addAll(response.body().results);
+                    allPokemons.addAll(response.body().getResults());
                     pokemonAdapter.setPokemonList(allPokemons);
                     offset += LIMIT;
                 } else {
@@ -92,6 +93,8 @@ public class MainActivity extends AppCompatActivity implements PokemonAdapter.On
 
     @Override
     public void onItemClick(Pokemon pokemon) {
-        Toast.makeText(this, "Você clicou em " + pokemon.name, Toast.LENGTH_SHORT).show();
+        Intent intent = new Intent(this, PokemonDetailActivity.class);
+        intent.putExtra("pokemon_id", pokemon.id);
+        startActivity(intent);
     }
 }
